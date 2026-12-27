@@ -1168,4 +1168,43 @@ window.alert = function(mesaj){
   document.body.appendChild(kutu);
   setTimeout(function(){ kutu.remove(); }, 1800);
 };
+</script><script>
+var anaOzet=document.createElement("div");
+anaOzet.className="kart";
+anaOzet.id="anaOzet";
+document.getElementById("hosgeldin").after(anaOzet);
+function anaOzetGuncelle(){
+ if(typeof ogrenciler==="undefined"||typeof odemeler==="undefined")return;
+ var ay=ogrAy(),liste=Object.entries(ogrenciler);
+ var odenen=liste.filter(function(e){return odemeler[e[0]+"_"+ay];});
+ var toplanan=odenen.reduce(function(t,e){
+  var v=odemeler[e[0]+"_"+ay];
+  return t+(typeof v==="number"?v:0);
+ },0);
+ var kalan=liste.filter(function(e){return !odemeler[e[0]+"_"+ay];})
+ .reduce(function(t,e){return t+(Number(e[1].ucret)||0);},0);
+ function aracSatir(arac){
+  var a=liste.filter(function(e){return e[1].arac===arac;});
+  var o=a.filter(function(e){return odemeler[e[0]+"_"+ay];});
+  var top=o.reduce(function(t,e){
+   var v=odemeler[e[0]+"_"+ay];
+   return t+(typeof v==="number"?v:0);
+  },0);
+  var kal=a.filter(function(e){return !odemeler[e[0]+"_"+ay];})
+  .reduce(function(t,e){return t+(Number(e[1].ucret)||0);},0);
+  return "<div class='kayit'><b>🚐 "+arac+"</b><br><small>✅ Ödeyen: "+o.length+
+  " • ❌ Ödemeyen: "+(a.length-o.length)+"<br>💰 Toplanan: "+para(top)+
+  " • Kalan: "+para(kal)+"</small></div>";
+ }
+ anaOzet.innerHTML="<h3>🏠 Ana Ekran Özeti - "+ay+"</h3>"+
+ "<div class='ozet'>"+
+ "<div>✅ Ödeyen<br><b>"+odenen.length+" kişi</b></div>"+
+ "<div>❌ Ödemeyen<br><b>"+(liste.length-odenen.length)+" kişi</b></div></div>"+
+ "<div class='ozet' style='margin-top:8px'>"+
+ "<div>💰 Toplanan<br><b class='gelir'>"+para(toplanan)+"</b></div>"+
+ "<div>⏳ Kalan Alacak<br><b class='gider'>"+para(kalan)+"</b></div></div>"+
+ aracSatir("34 LAG 061")+aracSatir("34 LAH 061");
+}
+setInterval(anaOzetGuncelle,1000);
+anaOzetGuncelle();
 </script></body></html>

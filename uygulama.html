@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Servis Takip</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial;background:#eef2f7;color:#222}
+.kutu{max-width:520px;margin:auto;padding:16px}
+.kart{background:#fff;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 2px 10px #0002}
+h1{text-align:center}button,input,select{width:100%;padding:14px;margin:6px 0;border-radius:12px;border:1px solid #ccc;font-size:17px}
+button{background:#1769e0;color:#fff;border:0;font-weight:bold}.kirmizi{background:#d93636}.yesil{background:#159947}.gri{background:#667085}
+.satir{display:flex;gap:8px}.satir>*{flex:1}.secili{outline:4px solid #ffb020}
+.ozet{display:flex;gap:8px;text-align:center}.ozet div{flex:1;background:#f3f6fb;border-radius:12px;padding:10px}
+.kayit{border-bottom:1px solid #ddd;padding:10px 0}.gelir{color:#159947;font-weight:bold}.gider{color:#d93636;font-weight:bold}
+.sil{width:auto;padding:6px 10px;background:#d93636;float:right}
+</style></head><body><div class="kutu">
+<div id="giris" class="kart"><h1>🚐 Servis Takip</h1>
+<select id="kullanici"><option>Adil</option><option>Emine</option><option>Ömer</option></select>
+<input id="sifre" type="password" inputmode="numeric" placeholder="Ortak şifre">
+<button onclick="girisYap()">GİRİŞ YAP</button><p id="girisMesaj"></p></div>
+<div id="uygulama" style="display:none">
+<h1>🚐 Servis Takip</h1><p id="hosgeldin" style="text-align:center"></p>
+<div class="satir"><button id="arac1" onclick="aracSec('34 LAG 061')">34 LAG 061</button>
+<button id="arac2" onclick="aracSec('34 LAH 061')">34 LAH 061</button></div>
+<div class="kart"><h3>📊 Bu Ay</h3><div class="ozet">
+<div>Gelir<br><b id="topGelir" class="gelir">0 ₺</b></div>
+<div>Gider<br><b id="topGider" class="gider">0 ₺</b></div>
+<div>Kâr<br><b id="topKar">0 ₺</b></div></div></div>
+<div class="kart"><h3>➕ Yeni Kayıt</h3>
+<div class="satir"><button id="tipGelir" class="yesil" onclick="tipSec('gelir')">GELİR</button>
+<button id="tipGider" class="kirmizi" onclick="tipSec('gider')">GİDER</button></div>
+<select id="kategori"></select>
+<input id="tutar" type="number" inputmode="decimal" placeholder="Tutar ₺">
+<input id="aciklama" placeholder="Açıklama (isteğe bağlı)">
+<input id="tarih" type="date">
+<button onclick="kaydet()">KAYDET</button><p id="mesaj"></p></div>
+<div class="kart"><h3>📋 Kayıtlar</h3>
+<input id="ay" type="month" onchange="listele()">
+<div id="liste">Yükleniyor...</div></div>
+<button class="gri" onclick="cikis()">ÇIKIŞ YAP</button>
+</div></div><script>
+const DB="https://kelime-avi-ea3d4-default-rtdb.europe-west1.firebasedatabase.app";
+let kullanici="",arac="34 LAG 061",tip="gelir",kayitlar={};
+const kategoriler={gelir:["Öğrenci ücreti","Şirket ödemesi","Ek sefer","Diğer gelir"],
+gider:["Yakıt","Şoför maaşı","Bakım","Lastik","Sigorta","Vergi","Yıkama","Diğer gider"]};
+function para(n){return n.toLocaleString("tr-TR")+" ₺";}
+function girisYap(){
+ if(document.getElementById("sifre").value!=="816134"){
+  document.getElementById("girisMesaj").innerText="❌ Şifre yanlış";return;}
+ kullanici=document.getElementById("kullanici").value;
+ localStorage.setItem("servisKullanici",kullanici);
+ document.getElementById("giris").style.display="none";
+ document.getElementById("uygulama").style.display="block";
+ document.getElementById("hosgeldin").innerText="👋 Hoş geldin "+kullanici;
+ let bugun=new Date();document.getElementById("tarih").value=bugun.toISOString().slice(0,10);
+ document.getElementById("ay").value=bugun.toISOString().slice(0,7);
+ aracSec(arac);tipSec("gelir");yukle();setInterval(yukle,5000);
+}
+function cikis(){location.reload();}
+function aracSec(a){arac=a;
+ document.getElementById("arac1").classList.toggle("secili",a==="34 LAG 061");
+ document.getElementById("arac2").classList.toggle("secili",a==="34 LAH 061");listele();}
+function tipSec(t){tip=t;
+ document.getElementById("tipGelir").classList.toggle("secili",t==="gelir");
+ document.getElementById("tipGider").classList.toggle("secili",t==="gider");
+ document.getElementById("kategori").innerHTML=kategoriler[t].map(k=>"<option>"+k+"</option>").join("");}
+function yukle(){fetch(DB+"/servisKayitlar.json").then(r=>r.json()).then(v=>{kayitlar=v||{};listele();})
+ .catch(()=>document.getElementById("liste").innerText="İnternet yok, tekrar denenecek...");}function kaydet(){
+ let tutar=parseFloat(document.getElementById("tutar").value);
+ if(!tutar||tutar<=0){alert("Tutarı yaz reis");return;}
+ let kayit={arac:arac,tip:tip,kategori:document.getElementById("kategori").value,
+ tutar:tutar,aciklama:document.getElementById("aciklama").value.trim(),
+ tarih:document.getElementById("tarih").value,kullanici:kullanici,zaman:Date.now()};
+ document.getElementById("mesaj").innerText="Kaydediliyor...";
+ fetch(DB+"/servisKayitlar.json",{method:"POST",body:JSON.stringify(kayit)})
+ .then(()=>{document.getElementById("tutar").value="";document.getElementById("aciklama").value="";
+ document.getElementById("mesaj").innerText="✅ Kaydedildi, herkes görebilir";yukle();})
+ .catch(()=>document.getElementById("mesaj").innerText="❌ İnternet yok, kaydedilemedi");
+}
+function sil(id){if(!confirm("Bu kayıt silinsin mi?"))return;
+ fetch(DB+"/servisKayitlar/"+id+".json",{method:"DELETE"}).then(yukle);}
+function listele(){
+ let ay=document.getElementById("ay").value;
+ let liste=Object.entries(kayitlar).map(([id,k])=>({id,...k}))
+ .filter(k=>k.arac===arac&&(!ay||k.tarih.startsWith(ay)))
+ .sort((a,b)=>b.zaman-a.zaman);
+ let gelir=0,gider=0;
+ liste.forEach(k=>k.tip==="gelir"?gelir+=k.tutar:gider+=k.tutar);
+ document.getElementById("topGelir").innerText=para(gelir);
+ document.getElementById("topGider").innerText=para(gider);
+ document.getElementById("topKar").innerText=para(gelir-gider);
+ document.getElementById("liste").innerHTML=liste.length?liste.map(k=>
+ '<div class="kayit"><button class="sil" onclick="sil(\''+k.id+'\')">Sil</button>'+
+ '<span class="'+k.tip+'">'+(k.tip==="gelir"?"+":"-")+para(k.tutar)+'</span> '+k.kategori+
+ '<br><small>'+k.tarih+" • "+k.kullanici+(k.aciklama?" • "+String(k.aciklama).replace(/</g,"&lt;"):"")+'</small></div>'
+ ).join(""):"Bu ay kayıt yok.";
+}
+let hatirlatmalar={};
+function filtreSec(f){filtre=f;listele();}
+function aracAnahtar(){return arac.replaceAll(" ","");}
+function hatirlatmaKart(){
+ if(document.getElementById("hatirlatma"))return;
+ let d=document.createElement("div");d.className="kart";d.id="hatirlatma";
+ d.innerHTML="<h3>🔔 Hatırlatmalar</h3><div id='hatirlatmaListe'></div>"+
+ ["muayene","sigorta","kasko","vergi"].map(x=>
+ "<label>"+x.toUpperCase()+"</label><input type='date' id='h_"+x+"'>").join("")+
+ "<button onclick='hatirlatmaKaydet()'>TARİHLERİ KAYDET</button>";
+ document.getElementById("hosgeldin").after(d);
+ let f=document.createElement("div");f.className="satir";f.id="filtreler";
+ f.innerHTML="<button onclick=\"filtreSec('tumu')\">TÜMÜ</button>"+
+ "<button class='yesil' onclick=\"filtreSec('gelir')\">GELİR</button>"+
+ "<button class='kirmizi' onclick=\"filtreSec('gider')\">GİDER</button>";
+ document.getElementById("ay").after(f);hatirlatmaYukle();
+}
+function hatirlatmaYukle(){fetch(DB+"/servisHatirlatmalar.json").then(r=>r.json())
+ .then(v=>{hatirlatmalar=v||{};hatirlatmaGoster();}).catch(()=>{});}
+function hatirlatmaGoster(){
+ let h=hatirlatmalar[aracAnahtar()]||{};let y="";
+ ["muayene","sigorta","kasko","vergi"].forEach(x=>{
+  let inp=document.getElementById("h_"+x);if(inp)inp.value=h[x]||"";
+  if(!h[x])return;let gun=Math.ceil((new Date(h[x])-new Date())/86400000);
+  let renk=gun<0?"red":gun<=30?"orange":"green";
+  y+="<p style='color:"+renk+"'><b>"+x.toUpperCase()+":</b> "+h[x]+" ("+
+  (gun<0?Math.abs(gun)+" gün geçti ⚠️":gun+" gün kaldı")+")</p>";});
+ let e=document.getElementById("hatirlatmaListe");
+ if(e)e.innerHTML=y||"<p>Henüz tarih girilmedi.</p>";
+}
+function hatirlatmaKaydet(){let h={};
+ ["muayene","sigorta","kasko","vergi"].forEach(x=>h[x]=document.getElementById("h_"+x).value);
+ fetch(DB+"/servisHatirlatmalar/"+aracAnahtar()+".json",{method:"PUT",body:JSON.stringify(h)})
+ .then(()=>{alert("✅ Kaydedildi, herkes görebilir");hatirlatmaYukle();});}
+function listele(){
+ hatirlatmaKart();hatirlatmaGoster();
+ let ay=document.getElementById("ay").value;
+ let liste=Object.entries(kayitlar).map(([id,k])=>({id,...k}))
+ .filter(k=>k.arac===arac&&(!ay||k.tarih.startsWith(ay)))
+ .filter(k=>filtre==="tumu"||k.tip===filtre)
+ .sort((a,b)=>b.zaman-a.zaman);
+ let gelir=0,gider=0;
+ Object.values(kayitlar).filter(k=>k.arac===arac&&(!ay||k.tarih.startsWith(ay)))
+ .forEach(k=>k.tip==="gelir"?gelir+=k.tutar:gider+=k.tutar);
+ document.getElementById("topGelir").innerText=para(gelir);
+ document.getElementById("topGider").innerText=para(gider);
+ document.getElementById("topKar").innerText=para(gelir-gider);
+ document.getElementById("liste").innerHTML=liste.length?liste.map(k=>
+ '<div class="kayit"><button class="sil" onclick="sil(\''+k.id+'\')">Sil</button>'+
+ '<span class="'+k.tip+'">'+(k.tip==="gelir"?"+":"-")+para(k.tutar)+'</span> <b>'+k.kategori+'</b>'+
+ (k.aciklama?'<br>📝 '+String(k.aciklama).replace(/</g,"&lt;"):"")+
+ '<br><small>'+k.tarih+" • "+k.kullanici+" • "+k.arac+'</small></div>'
+ ).join(""):"Kayıt yok.";
+}let filtre="tumu";
+function filtreSec(f){filtre=f;listele();}
+function listele(){
+ if(!document.getElementById("filtreler")){
+  let f=document.createElement("div");f.className="satir";f.id="filtreler";
+  f.innerHTML="<button onclick=\"filtreSec('tumu')\">TÜMÜ</button>"+
+  "<button class='yesil' onclick=\"filtreSec('gelir')\">GELİR</button>"+
+  "<button class='kirmizi' onclick=\"filtreSec('gider')\">GİDER</button>";
+  document.getElementById("ay").after(f);}
+ let ay=document.getElementById("ay").value;
+ let liste=Object.entries(kayitlar).map(([id,k])=>({id,...k}))
+ .filter(k=>k.arac===arac&&(!ay||k.tarih.startsWith(ay)))
+ .filter(k=>filtre==="tumu"||k.tip===filtre)
+ .sort((a,b)=>b.zaman-a.zaman);
+ let gelir=0,gider=0;
+ Object.values(kayitlar).filter(k=>k.arac===arac&&(!ay||k.tarih.startsWith(ay)))
+ .forEach(k=>k.tip==="gelir"?gelir+=k.tutar:gider+=k.tutar);
+ document.getElementById("topGelir").innerText=para(gelir);
+ document.getElementById("topGider").innerText=para(gider);
+ document.getElementById("topKar").innerText=para(gelir-gider);
+ document.getElementById("liste").innerHTML=liste.length?liste.map(k=>
+ '<div class="kayit"><button class="sil" onclick="sil(\''+k.id+'\')">Sil</button>'+
+ '<span class="'+k.tip+'">'+(k.tip==="gelir"?"+":"-")+para(k.tutar)+'</span> <b>'+k.kategori+'</b>'+
+ (k.aciklama?'<br>📝 '+String(k.aciklama).replace(/</g,"&lt;"):"")+
+ '<br><small>'+k.tarih+" • "+k.kullanici+" • "+k.arac+'</small></div>'
+ ).join(""):"Kayıt yok.";
+}function excelIndir(){
+ let ay=document.getElementById("ay").value;
+ let satirlar=[["Kim Girdi","Tarih","Araç","Tip","Kategori","Açıklama","Tutar (TL)"]];
+ Object.values(kayitlar)
+ .filter(k=>k.arac===arac&&(!ay||k.tarih.startsWith(ay)))
+ .sort((a,b)=>a.zaman-b.zaman)
+ .forEach(k=>satirlar.push([k.kullanici,k.tarih,k.arac,k.tip,k.kategori,k.aciklama||"",String(k.tutar).replace(".",",")]));
+ let csv="\uFEFF"+satirlar.map(s=>s.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(";")).join("\r\n");
+ let a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+ a.download="kayitlar-"+arac+"-"+(ay||"tumu")+".csv";
+ a.click();
+}
+let excelBtn=document.createElement("button");
+excelBtn.innerText="📥 EXCEL İNDİR";
+excelBtn.onclick=excelIndir;
+document.getElementById("ay").after(excelBtn);document.title="Murtazaoğlu Turizm";
+document.querySelectorAll("h1").forEach(h=>h.innerText="🚐 Murtazaoğlu Turizm");let eskiTipSec=tipSec;
+tipSec=function(t){
+ eskiTipSec(t);
+ let k=document.getElementById("kategori");
+ if(t==="gider"&&![...k.options].some(o=>o.value==="Hostes Maaşı"))
+  k.add(new Option("Hostes Maaşı"));
+};let eskiListele=listele;
+listele=function(){
+ eskiListele();
+ let ay=document.getElementById("ay").value;
+ let ozet={};
+ Object.values(kayitlar)
+ .filter(k=>k.arac===arac&&(!ay||k.tarih.startsWith(ay)))
+ .forEach(k=>{
+  let anahtar=k.tip+"|"+k.kategori;
+  ozet[anahtar]=(ozet[anahtar]||0)+k.tutar;
+ });
+ let d=document.getElementById("kategoriOzet");
+ if(!d){
+  d=document.createElement("div");
+  d.id="kategoriOzet";
+  document.getElementById("liste").after(d);
+ }
+ let satirlar=Object.entries(ozet).sort((a,b)=>b[1]-a[1]);
+ d.innerHTML="<h3>🧾 Kategori Özeti</h3>"+(satirlar.length?satirlar.map(([a,t])=>{
+  let [tip,kat]=a.split("|");
+  return '<div class="kayit"><span class="'+tip+'">'+(tip==="gelir"?"+":"-")+para(t)+"</span> <b>"+kat+"</b></div>";
+ }).join(""):"Kayıt yok.");
+};
+listele();function whatsappOzet(){
+ let ay=document.getElementById("ay").value;
+ let gelir=0,gider=0;
+ Object.values(kayitlar)
+ .filter(k=>k.arac===arac&&(!ay||k.tarih.startsWith(ay)))
+ .forEach(k=>k.tip==="gelir"?gelir+=k.tutar:gider+=k.tutar);
+ let metin="🚐 Murtazaoğlu Turizm\n"+
+ "Araç: "+arac+"\n"+
+ "Ay: "+(ay||"Tümü")+"\n"+
+ "Gelir: "+para(gelir)+"\n"+
+ "Gider: "+para(gider)+"\n"+
+ "Kâr: "+para(gelir-gider);
+ window.open("https://wa.me/?text="+encodeURIComponent(metin),"_blank");
+}
+let waBtn=document.createElement("button");
+waBtn.innerText="📲 WHATSAPP ÖZETİ GÖNDER";
+waBtn.className="yesil";
+waBtn.onclick=whatsappOzet;
+document.getElementById("ay").after(waBtn);let eskiListele2=listele;
+listele=function(){
+ eskiListele2();
+ let aylar={};
+ Object.values(kayitlar).filter(k=>k.arac===arac).forEach(k=>{
+  let ay=k.tarih.slice(0,7);
+  if(!aylar[ay])aylar[ay]={gelir:0,gider:0};
+  aylar[ay][k.tip]+=k.tutar;
+ });
+ let d=document.getElementById("grafik");
+ if(!d){
+  d=document.createElement("div");
+  d.id="grafik";
+  document.getElementById("liste").after(d);
+ }
+ let listeAy=Object.entries(aylar).sort();
+ let enBuyuk=Math.max(1,...listeAy.flatMap(([a,v])=>[v.gelir,v.gider]));
+ d.innerHTML="<h3>📊 Aylık Grafik</h3>"+(listeAy.length?listeAy.map(([ay,v])=>
+  "<b>"+ay+"</b>"+
+  "<div style='background:#159947;color:#fff;border-radius:6px;padding:4px;margin:3px 0;width:"+Math.max(18,v.gelir/enBuyuk*100)+"%'>"+para(v.gelir)+"</div>"+
+  "<div style='background:#d93636;color:#fff;border-radius:6px;padding:4px;margin:3px 0 10px;width:"+Math.max(18,v.gider/enBuyuk*100)+"%'>"+para(v.gider)+"</div>"
+ ).join(""):"Kayıt yok.");
+};
+listele();let ogrenciler={},odemeler={};
+let ogrKart=document.createElement("div");
+ogrKart.className="kart";
+ogrKart.innerHTML="<h3>🎓 Öğrenci Takibi</h3>"+
+"<textarea id='ogrToplu' rows='4' style='width:100%;padding:12px;border-radius:12px' placeholder='Öğrenci isimlerini alt alta yapıştır'></textarea>"+
+"<button onclick='ogrTopluEkle()'>TOPLU EKLE</button>"+
+"<input id='ogrUcret' type='number' inputmode='decimal' placeholder='Aylık ücret ₺ (örn: 1500)'>"+
+"<input id='ogrAra' placeholder='🔍 Öğrenci ara' oninput='ogrListele()'>"+
+"<p id='ogrSayac'></p><div id='ogrListe' style='max-height:420px;overflow:auto'></div>";
+document.getElementById("hosgeldin").after(ogrKart);
+let ucretInput=document.getElementById("ogrUcret");
+ucretInput.value=localStorage.getItem("ogrUcret")||"";
+ucretInput.oninput=()=>localStorage.setItem("ogrUcret",ucretInput.value);
+function ogrAy(){return document.getElementById("ay").value||new Date().toISOString().slice(0,7);}
+function ogrYukle(){
+ Promise.all([
+  fetch(DB+"/murtazaogluOgrenciler.json").then(r=>r.json()),
+  fetch(DB+"/murtazaogluOdemeler.json").then(r=>r.json())
+ ]).then(([o,p])=>{ogrenciler=o||{};odemeler=p||{};ogrListele();});
+}
+function ogrTopluEkle(){
+ let isimler=document.getElementById("ogrToplu").value.split("\n").map(x=>x.trim()).filter(Boolean);
+ let mevcut=new Set(Object.values(ogrenciler).map(o=>o.ad.toLocaleLowerCase("tr")));
+ isimler.forEach((ad,i)=>{
+  if(!mevcut.has(ad.toLocaleLowerCase("tr")))
+   ogrenciler["o"+Date.now()+"_"+i]={ad:ad};
+ });
+ fetch(DB+"/murtazaogluOgrenciler.json",{method:"PUT",body:JSON.stringify(ogrenciler)})
+ .then(()=>{document.getElementById("ogrToplu").value="";alert("✅ Öğrenciler eklendi");ogrListele();});
+}
+function ogrOdeme(id){
+ let anahtar=id+"_"+ogrAy();
+ let mevcut=typeof odemeler[anahtar]==="number"?odemeler[anahtar]:(ucretInput.value||"");
+ let tutar=prompt("Kaç TL ödedi? Ödemediye çevirmek için boş bırak:",mevcut);
+ if(tutar===null)return;
+ tutar=parseFloat(String(tutar).replace(",","."));
+ if(!tutar){
+  delete odemeler[anahtar];
+  fetch(DB+"/murtazaogluOdemeler/"+anahtar+".json",{method:"DELETE"});
+ }else{
+  odemeler[anahtar]=tutar;
+  fetch(DB+"/murtazaogluOdemeler/"+anahtar+".json",{method:"PUT",body:JSON.stringify(tutar)});
+ }
+ ogrListele();
+}
+function ogrListele(){
+ let ara=(document.getElementById("ogrAra").value||"").toLocaleLowerCase("tr");
+ let liste=Object.entries(ogrenciler).map(([id,o])=>({id,ad:o.ad}))
+ .sort((a,b)=>a.ad.localeCompare(b.ad,"tr"));
+ let odenenler=liste.filter(o=>odemeler[o.id+"_"+ogrAy()]);
+ let toplam=odenenler.reduce((t,o)=>{
+  let v=odemeler[o.id+"_"+ogrAy()];
+  return t+(typeof v==="number"?v:0);
+ },0);
+ document.getElementById("ogrSayac").innerHTML="<b>"+ogrAy()+"</b> • ✅ Ödeyen: <b>"+odenenler.length+"</b> / "+liste.length+
+ " • ❌ Ödemeyen: <b>"+(liste.length-odenenler.length)+"</b><br>💰 Toplanan: <b>"+para(toplam)+"</b>";
+ document.getElementById("ogrListe").innerHTML=liste
+ .filter(o=>o.ad.toLocaleLowerCase("tr").includes(ara))
+ .map(o=>{
+  let v=odemeler[o.id+"_"+ogrAy()];
+  return "<div class='kayit'><button class='"+(v?"yesil":"kirmizi")+"' style='width:auto;padding:8px 12px;float:right' onclick=\"ogrOdeme('"+o.id+"')\">"+
+  (v?"✅ "+(typeof v==="number"?para(v):"Ödedi"):"❌ Ödemedi")+"</button><b>"+o.ad.replace(/</g,"&lt;")+"</b></div>";
+ }).join("")||"Öğrenci yok.";
+}
+let eskiListele3=listele;
+listele=function(){eskiListele3();ogrListele();};
+ogrYukle();let ogrSayfa=document.createElement("div");
+ogrSayfa.style.display="none";
+let ogrBtn=document.createElement("button");
+ogrBtn.innerText="🎓 ÖĞRENCİLER";
+ogrBtn.onclick=()=>{
+ ogrSayfa.style.display=ogrSayfa.style.display==="none"?"block":"none";
+ if(ogrSayfa.style.display==="block")ogrSayfa.scrollIntoView();
+};
+document.getElementById("hosgeldin").after(ogrBtn);
+ogrBtn.after(ogrSayfa);
+ogrSayfa.appendChild(ogrKart);
+let ogrForm=document.createElement("div");
+ogrForm.innerHTML="<input id='ogrAd' placeholder='Öğrenci adı soyadı'>"+
+"<input id='ogrOkul' placeholder='Okulu'>"+
+"<select id='ogrVardiya'><option>Sabahçı</option><option>Öğlenci</option><option>Tam Gün</option></select>"+
+"<select id='ogrArac'><option>34 LAG 061</option><option>34 LAH 061</option></select>"+
+"<button class='yesil' onclick='ogrEkleTek()'>➕ ÖĞRENCİ EKLE</button><hr>";
+ogrKart.insertBefore(ogrForm,document.getElementById("ogrToplu"));
+document.getElementById("ogrToplu").placeholder="Toplu: Ad Soyad | Okul | Sabahçı | 34 LAG 061";
+function ogrKaydetHepsi(){
+ return fetch(DB+"/murtazaogluOgrenciler.json",{method:"PUT",body:JSON.stringify(ogrenciler)});
+}
+function ogrEkleTek(){
+ let ad=document.getElementById("ogrAd").value.trim();
+ if(!ad)return alert("Öğrenci adını yaz reis");
+ ogrenciler["o"+Date.now()]={ad:ad,
+  okul:document.getElementById("ogrOkul").value.trim(),
+  vardiya:document.getElementById("ogrVardiya").value,
+  arac:document.getElementById("ogrArac").value};
+ ogrKaydetHepsi().then(()=>{
+  document.getElementById("ogrAd").value="";
+  document.getElementById("ogrOkul").value="";
+  ogrListele();alert("✅ Öğrenci eklendi");
+ });
+}
+ogrTopluEkle=function(){
+ let satirlar=document.getElementById("ogrToplu").value.split("\n").map(x=>x.trim()).filter(Boolean);
+ satirlar.forEach((s,i)=>{
+  let p=s.split("|").map(x=>x.trim());
+  if(p[0])ogrenciler["o"+Date.now()+"_"+i]={ad:p[0],okul:p[1]||"",vardiya:p[2]||"",arac:p[3]||""};
+ });
+ ogrKaydetHepsi().then(()=>{
+  document.getElementById("ogrToplu").value="";
+  alert("✅ Öğrenciler eklendi");ogrListele();
+ });
+};
+ogrOdeme=function(id){
+ let ogr=ogrenciler[id],anahtar=id+"_"+ogrAy();
+ let onceki=odemeler[anahtar];
+ let mevcut=typeof onceki==="number"?onceki:(ucretInput.value||"");
+ let tutar=prompt(ogr.ad+" kaç TL ödedi? Ödemediye çevirmek için boş bırak:",mevcut);
+ if(tutar===null)return;
+ tutar=parseFloat(String(tutar).replace(",","."));
+ if(!tutar){
+  delete odemeler[anahtar];
+  fetch(DB+"/murtazaogluOdemeler/"+anahtar+".json",{method:"DELETE"});
+  if(onceki)alert("⚠️ Gelire işlenen kaydı gerekirse listeden elle sil reis");
+ }else{
+  odemeler[anahtar]=tutar;
+  fetch(DB+"/murtazaogluOdemeler/"+anahtar+".json",{method:"PUT",body:JSON.stringify(tutar)});
+  if(!onceki&&ogr.arac){
+   aracSec(ogr.arac);
+   tipSec("gelir");
+   let kat=document.getElementById("kategori");
+   if(![...kat.options].some(o=>o.value==="Öğrenci Ücreti"))kat.add(new Option("Öğrenci Ücreti"));
+   kat.value="Öğrenci Ücreti";
+   document.getElementById("tutar").value=tutar;
+   document.getElementById("aciklama").value=ogr.ad+" - "+ogrAy()+" öğrenci ücreti";
+   document.getElementById("tarih").value=new Date().toISOString().slice(0,10);
+   kaydet();
+  }
+ }
+ ogrListele();
+};
+ogrListele=function(){
+ let ara=(document.getElementById("ogrAra").value||"").toLocaleLowerCase("tr");
+ let liste=Object.entries(ogrenciler).map(([id,o])=>({id,...o}))
+ .sort((a,b)=>a.ad.localeCompare(b.ad,"tr"));
+ let odenenler=liste.filter(o=>odemeler[o.id+"_"+ogrAy()]);
+ let toplam=odenenler.reduce((t,o)=>{
+  let v=odemeler[o.id+"_"+ogrAy()];
+  return t+(typeof v==="number"?v:0);
+ },0);
+ document.getElementById("ogrSayac").innerHTML="<b>"+ogrAy()+"</b> • ✅ Ödeyen: <b>"+odenenler.length+"</b> / "+liste.length+
+ " • ❌ Ödemeyen: <b>"+(liste.length-odenenler.length)+"</b><br>💰 Toplanan: <b>"+para(toplam)+"</b>";
+ document.getElementById("ogrListe").innerHTML=liste
+ .filter(o=>(o.ad+" "+(o.okul||"")).toLocaleLowerCase("tr").includes(ara))
+ .map(o=>{
+  let v=odemeler[o.id+"_"+ogrAy()];
+  return "<div class='kayit'><button class='"+(v?"yesil":"kirmizi")+"' style='width:auto;padding:8px 12px;float:right' onclick=\"ogrOdeme('"+o.id+"')\">"+
+  (v?"✅ "+(typeof v==="number"?para(v):"Ödedi"):"❌ Ödemedi")+"</button><b>"+o.ad.replace(/</g,"&lt;")+"</b>"+
+  "<br><small>"+[o.okul,o.vardiya,o.arac].filter(Boolean).join(" • ").replace(/</g,"&lt;")+"</small></div>";
+ }).join("")||"Öğrenci yok.";
+};
+ogrListele();let ogrUcretTek=document.createElement("input");
+ogrUcretTek.id="ogrUcretTek";
+ogrUcretTek.type="number";
+ogrUcretTek.inputmode="decimal";
+ogrUcretTek.placeholder="Aylık ücreti ₺";
+ogrForm.querySelector("button").before(ogrUcretTek);
+document.getElementById("ogrToplu").placeholder="Toplu: Ad Soyad | Okul | Sabahçı | 34 LAG 061 | 1500";
+ogrEkleTek=function(){
+ let ad=document.getElementById("ogrAd").value.trim();
+ if(!ad)return alert("Öğrenci adını yaz reis");
+ ogrenciler["o"+Date.now()]={ad:ad,
+  okul:document.getElementById("ogrOkul").value.trim(),
+  vardiya:document.getElementById("ogrVardiya").value,
+  arac:document.getElementById("ogrArac").value,
+  ucret:parseFloat(ogrUcretTek.value)||0};
+ ogrKaydetHepsi().then(()=>{
+  document.getElementById("ogrAd").value="";
+  document.getElementById("ogrOkul").value="";
+  ogrUcretTek.value="";
+  ogrListele();alert("✅ Öğrenci eklendi");
+ });
+};
+ogrTopluEkle=function(){
+ let satirlar=document.getElementById("ogrToplu").value.split("\n").map(x=>x.trim()).filter(Boolean);
+ satirlar.forEach((s,i)=>{
+  let p=s.split("|").map(x=>x.trim());
+  if(p[0])ogrenciler["o"+Date.now()+"_"+i]={ad:p[0],okul:p[1]||"",vardiya:p[2]||"",arac:p[3]||"",ucret:parseFloat(String(p[4]||"").replace(",","."))||0};
+ });
+ ogrKaydetHepsi().then(()=>{
+  document.getElementById("ogrToplu").value="";
+  alert("✅ Öğrenciler eklendi");ogrListele();
+ });
+};
+let eskiOgrOdeme=ogrOdeme;
+ogrOdeme=function(id){
+ if(!odemeler[id+"_"+ogrAy()]&&ogrenciler[id].ucret)
+  ucretInput.value=ogrenciler[id].ucret;
+ eskiOgrOdeme(id);
+};
+let eskiOgrListele=ogrListele;
+ogrListele=function(){
+ eskiOgrListele();
+ let ara=(document.getElementById("ogrAra").value||"").toLocaleLowerCase("tr");
+ let liste=Object.values(ogrenciler)
+ .sort((a,b)=>a.ad.localeCompare(b.ad,"tr"))
+ .filter(o=>(o.ad+" "+(o.okul||"")).toLocaleLowerCase("tr").includes(ara));
+ document.querySelectorAll("#ogrListe .kayit small").forEach((el,i)=>{
+  if(liste[i]&&liste[i].ucret)el.innerHTML+=" • 💰 "+para(liste[i].ucret)+"/ay";
+ });
+};
+ogrListele();document.getElementById("ogrToplu").style.display="none";
+[...ogrKart.querySelectorAll("button")]
+ .filter(b=>b.innerText.includes("TOPLU EKLE"))
+ .forEach(b=>b.style.display="none");let ogrGrupBtn=document.createElement("button");
+ogrGrupBtn.innerText="📋 OKULA GÖRE LİSTELE";
+let ogrGrupListe=document.createElement("div");
+ogrGrupListe.style.display="none";
+document.getElementById("ogrAra").before(ogrGrupBtn);
+document.getElementById("ogrListe").after(ogrGrupListe);
+ogrGrupBtn.onclick=()=>{
+ ogrGrupListe.style.display=ogrGrupListe.style.display==="none"?"block":"none";
+ ogrGrupluListele();
+};
+function ogrGrupluListele(){
+ let liste=Object.entries(ogrenciler).map(([id,o])=>({id,...o}))
+ .sort((a,b)=>a.ad.localeCompare(b.ad,"tr"));
+ let okullar={};
+ liste.forEach(o=>{
+  let okul=o.okul||"Okulu Yazılmamış";
+  let vardiya=o.vardiya||"Belirtilmemiş";
+  if(!okullar[okul])okullar[okul]={};
+  if(!okullar[okul][vardiya])okullar[okul][vardiya]=[];
+  okullar[okul][vardiya].push(o);
+ });
+ let sira=["Sabahçı","Öğlenci","Tam Gün","Belirtilmemiş"];
+ ogrGrupListe.innerHTML="<h3>🏫 "+ogrAy()+" Ödeme Listesi</h3>"+
+ Object.keys(okullar).sort((a,b)=>a.localeCompare(b,"tr")).map(okul=>
+  "<h4 style='background:#eef2f7;padding:10px;border-radius:10px'>🏫 "+okul.replace(/</g,"&lt;")+"</h4>"+
+  sira.filter(v=>okullar[okul][v]).map(vardiya=>{
+   let grup=okullar[okul][vardiya];
+   let odenen=grup.filter(o=>odemeler[o.id+"_"+ogrAy()]).length;
+   return "<b>"+vardiya+"</b> <small>(✅ "+odenen+" / ❌ "+(grup.length-odenen)+")</small>"+
+   grup.map(o=>{
+    let v=odemeler[o.id+"_"+ogrAy()];
+    return "<div class='kayit'>"+(v?"✅":"❌")+" <b>"+o.ad.replace(/</g,"&lt;")+"</b>"+
+    "<br><small>"+[o.arac,v&&typeof v==="number"?para(v):(o.ucret?para(o.ucret)+"/ay":"")].filter(Boolean).join(" • ")+"</small></div>";
+   }).join("");
+  }).join("")
+ ).join("")||"Öğrenci yok.";
+}
+let eskiOgrListele2=ogrListele;
+ogrListele=function(){
+ eskiOgrListele2();
+ if(ogrGrupListe.style.display!=="none")ogrGrupluListele();
+};let ogrOkulSec=document.createElement("select");
+ogrOkulSec.innerHTML="<option value=''>🏫 Okul Seç</option>"+
+["Cumhuriyet İ.O. (sabahçı)","Cumhuriyet İ.O. (öğlenci)","Nuri Pakdil A.L.","Servet Asmaz A.İ.H.L.","Gazi Yaşargil A.İ.H.L."]
+.map(o=>"<option>"+o+"</option>").join("");
+let ogrOkulInput=document.getElementById("ogrOkul");
+ogrOkulInput.before(ogrOkulSec);
+ogrOkulInput.style.display="none";
+ogrOkulSec.onchange=()=>{
+ ogrOkulInput.value=ogrOkulSec.value;
+ let v=document.getElementById("ogrVardiya");
+ if(ogrOkulSec.value.includes("sabahçı"))v.value="Sabahçı";
+ else if(ogrOkulSec.value.includes("öğlenci"))v.value="Öğlenci";
+ else if(ogrOkulSec.value)v.value="Tam Gün";
+};ogrGrupBtn.after(ogrGrupListe);
+ogrGrupBtn.onclick=function(){
+ if(ogrGrupListe.style.display==="none"){
+  ogrGrupListe.style.display="block";
+  ogrGrupluListele();
+  ogrGrupListe.scrollIntoView();
+ }else{
+  ogrGrupListe.style.display="none";
+ }
+};let ogrOkulFiltre=document.createElement("select");
+ogrOkulFiltre.innerHTML="<option value=''>🏫 Tüm Okullar</option>"+
+["Cumhuriyet İ.O. (sabahçı)","Cumhuriyet İ.O. (öğlenci)","Nuri Pakdil A.L.","Servet Asmaz A.İ.H.L.","Gazi Yaşargil A.İ.H.L."]
+.map(o=>"<option>"+o+"</option>").join("");
+
+let ogrExcelBtn=document.createElement("button");
+ogrExcelBtn.innerText="📥 EXCEL İNDİR";
+ogrExcelBtn.style.background="#16a34a";
+
+ogrGrupListe.before(ogrOkulFiltre);
+ogrGrupListe.before(ogrExcelBtn);
+
+function ogrFiltreliListe(){
+ return Object.entries(ogrenciler).map(([id,o])=>({id,...o}))
+ .filter(o=>!ogrOkulFiltre.value || o.okul===ogrOkulFiltre.value)
+ .sort((a,b)=>(a.okul||"").localeCompare(b.okul||"","tr") || a.ad.localeCompare(b.ad,"tr"));
+}
+
+ogrOkulFiltre.onchange=()=>{
+ ogrGrupListe.style.display="block";
+ ogrGrupluListele();
+};
+
+ogrGrupluListele=function(){
+ let liste=ogrFiltreliListe();
+ let okullar={};
+ liste.forEach(o=>{
+  let okul=o.okul||"Okulu Yazılmamış";
+  let vardiya=o.vardiya||"Belirtilmemiş";
+  if(!okullar[okul])okullar[okul]={};
+  if(!okullar[okul][vardiya])okullar[okul][vardiya]=[];
+  okullar[okul][vardiya].push(o);
+ });
+ let odenen=liste.filter(o=>odemeler[o.id+"_"+ogrAy()]).length;
+ let sira=["Sabahçı","Öğlenci","Tam Gün","Belirtilmemiş"];
+ ogrGrupListe.innerHTML=
+ "<div style='display:flex;gap:8px;margin:10px 0'>"+
+ "<div style='flex:1;background:#e8f7ee;padding:10px;border-radius:10px;text-align:center'><b>✅ "+odenen+"</b><br><small>Ödedi</small></div>"+
+ "<div style='flex:1;background:#fdecec;padding:10px;border-radius:10px;text-align:center'><b>❌ "+(liste.length-odenen)+"</b><br><small>Vermedi</small></div></div>"+
+ (Object.keys(okullar).sort((a,b)=>a.localeCompare(b,"tr")).map(okul=>
+  "<div style='background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px;margin-bottom:10px'>"+
+  "<b>🏫 "+okul.replace(/</g,"&lt;")+"</b>"+
+  sira.filter(v=>okullar[okul][v]).map(vardiya=>
+   "<div style='margin-top:10px;color:#6b7280'><small><b>"+vardiya.toUpperCase()+"</b></small></div>"+
+   okullar[okul][vardiya].map(o=>{
+    let v=odemeler[o.id+"_"+ogrAy()];
+    return "<div style='display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #f3f4f6'>"+
+    "<span>"+o.ad.replace(/</g,"&lt;")+"</span>"+
+    "<span style='color:"+(v?"#16a34a":"#dc2626")+"'><b>"+(v?"✅ Ödedi":"❌ Vermedi")+"</b></span></div>";
+   }).join("")
+  ).join("")+"</div>"
+ ).join("") || "<p>Bu okulda öğrenci yok.</p>");
+};
+
+ogrExcelBtn.onclick=()=>{
+ let satirlar=[["Okul","Vardiya","Öğrenci","Durum","Tutar","Araç","Ay"]];
+ ogrFiltreliListe().forEach(o=>{
+  let v=odemeler[o.id+"_"+ogrAy()];
+  satirlar.push([
+   o.okul||"", o.vardiya||"", o.ad||"",
+   v?"Ödedi":"Vermedi",
+   v && typeof v==="number" ? v : (o.ucret||""),
+   o.arac||"", ogrAy()
+  ]);
+ });
+ let csv="\ufeffsep=;\n"+satirlar.map(s=>s.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(";")).join("\n");
+ let a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+ a.download="odeme-listesi-"+ogrAy()+".csv";
+ a.click();
+ URL.revokeObjectURL(a.href);
+};let ogrSilSec=document.createElement("select");
+let ogrSilBtn=document.createElement("button");
+ogrSilBtn.innerText="🗑️ SEÇİLEN ÖĞRENCİYİ SİL";
+ogrSilBtn.style.background="#dc2626";
+document.getElementById("ogrAra").before(ogrSilSec);
+document.getElementById("ogrAra").before(ogrSilBtn);
+
+function ogrSilListeDoldur(){
+ ogrSilSec.innerHTML="<option value=''>🗑️ Silinecek Öğrenciyi Seç</option>"+
+ Object.entries(ogrenciler)
+ .sort((a,b)=>a[1].ad.localeCompare(b[1].ad,"tr"))
+ .map(([id,o])=>"<option value='"+id+"'>"+o.ad.replace(/</g,"&lt;")+" - "+(o.okul||"")+"</option>").join("");
+}
+ogrSilListeDoldur();
+
+ogrSilBtn.onclick=()=>{
+ let id=ogrSilSec.value;
+ if(!id){alert("Önce öğrenci seç reis");return;}
+ let o=ogrenciler[id];
+ if(!confirm(o.ad+" silinsin mi? Ödemeleri de silinecek."))return;
+ delete ogrenciler[id];
+ Object.keys(odemeler).forEach(k=>{
+  if(k.startsWith(id+"_"))delete odemeler[k];
+ });
+ if(typeof ogrKaydet==="function")ogrKaydet();
+ else if(typeof kaydet==="function")kaydet();
+ else if(typeof ogrKaydetHepsi==="function")ogrKaydetHepsi();
+ ogrSilListeDoldur();
+ ogrListele();
+ if(ogrGrupListe.style.display!=="none")ogrGrupluListele();
+ alert("Silindi ✅");
+};
+
+let eskiOgrListele3=ogrListele;
+ogrListele=function(){
+ eskiOgrListele3();
+ ogrSilListeDoldur();
+};let ogrUcretKutu=document.getElementById("ogrUcret");
+if(ogrUcretKutu){
+ ogrUcretKutu.value=0;
+ ogrUcretKutu.style.display="none";
+}ogrSilSec.style.display="none";
+ogrSilBtn.style.display="none";
+var ogrTopluSilKutu=document.createElement("div");
+ogrTopluSilKutu.innerHTML="<b>Toplu Sil</b><div id='ogrTopluSilListe' style='max-height:180px;overflow:auto;border:1px solid #ddd;border-radius:10px;padding:8px;margin:8px 0'></div><button id='ogrTumunuSecBtn' style='background:#6b7280'>TUMUNU SEC</button><button id='ogrTopluSilBtn' style='background:#dc2626'>SECILENLERI SIL</button>";
+document.getElementById("ogrAra").before(ogrTopluSilKutu);
+ogrSilListeDoldur=function(){
+ var h="";
+ Object.entries(ogrenciler).sort(function(a,b){return a[1].ad.localeCompare(b[1].ad,"tr");}).forEach(function(e){
+  h+="<label style='display:block;padding:6px 0;border-bottom:1px solid #eee'><input type='checkbox' class='ogrSilCheck' value='"+e[0]+"'> "+e[1].ad+" <small>"+(e[1].okul||"")+"</small></label>";
+ });
+ document.getElementById("ogrTopluSilListe").innerHTML=h||"Ogrenci yok.";
+};
+ogrSilListeDoldur();
+document.getElementById("ogrTumunuSecBtn").onclick=function(){
+ var k=document.querySelectorAll(".ogrSilCheck");
+ var hepsi=true;
+ k.forEach(function(x){if(!x.checked)hepsi=false;});
+ k.forEach(function(x){x.checked=!hepsi;});
+};
+document.getElementById("ogrTopluSilBtn").onclick=function(){
+ var sec=[];
+ document.querySelectorAll(".ogrSilCheck:checked").forEach(function(x){sec.push(x.value);});
+ if(!sec.length){alert("Once ogrenci isaretle");return;}
+ if(!confirm(sec.length+" ogrenci silinsin mi?"))return;
+ sec.forEach(function(id){
+  delete ogrenciler[id];
+  Object.keys(odemeler).forEach(function(k){if(k.indexOf(id+"_")===0)delete odemeler[k];});
+ });
+ if(typeof ogrKaydet==="function")ogrKaydet();
+ else if(typeof kaydet==="function")kaydet();
+ else if(typeof ogrKaydetHepsi==="function")ogrKaydetHepsi();
+ ogrListele();
+ alert(sec.length+" ogrenci silindi");
+};var ogrSilAcBtn=document.createElement("button");
+ogrSilAcBtn.innerText="OGRENCI SIL";
+ogrSilAcBtn.style.background="#dc2626";
+ogrTopluSilKutu.before(ogrSilAcBtn);
+ogrTopluSilKutu.style.display="none";
+ogrSilAcBtn.onclick=function(){
+ ogrTopluSilKutu.style.display=ogrTopluSilKutu.style.display==="none"?"block":"none";
+};
+var ogrSilAra=document.createElement("input");
+ogrSilAra.placeholder="Silinecek ogrenciyi ara...";
+ogrTopluSilKutu.prepend(ogrSilAra);
+ogrSilAra.oninput=function(){
+ var q=ogrSilAra.value.toLocaleLowerCase("tr");
+ document.querySelectorAll("#ogrTopluSilListe label").forEach(function(l){
+  l.style.display=l.innerText.toLocaleLowerCase("tr").includes(q)?"block":"none";
+ });
+};
+document.getElementById("ogrTopluSilListe").onchange=function(){
+ var n=document.querySelectorAll(".ogrSilCheck:checked").length;
+ document.getElementById("ogrTopluSilBtn").innerText=n?"SECILENLERI SIL ("+n+")":"SECILENLERI SIL";
+};var odemeKutu=document.createElement("div");
+odemeKutu.style.cssText="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;align-items:center;justify-content:center";
+odemeKutu.innerHTML="<div style='background:#fff;width:85%;max-width:340px;border-radius:16px;padding:18px'><b id='odemeBaslik'></b><input id='odemeTutar' type='number' placeholder='Odenen tutar' style='width:100%;box-sizing:border-box;margin:12px 0;padding:12px;font-size:18px'><button id='odemeKaydetBtn' style='background:#16a34a'>ODEDI OLARAK KAYDET</button><button id='odemeSilBtn' style='background:#dc2626'>ODEMEDI YAP</button><button id='odemeVazgecBtn' style='background:#6b7280'>VAZGEC</button></div>";
+document.body.appendChild(odemeKutu);
+var odemeOgrId=null;
+function odemeKaydetIslem(){
+ if(typeof ogrKaydet==="function")ogrKaydet();
+ else if(typeof kaydet==="function")kaydet();
+ else if(typeof ogrKaydetHepsi==="function")ogrKaydetHepsi();
+ odemeKutu.style.display="none";
+ ogrListele();
+ if(ogrGrupListe.style.display!=="none")ogrGrupluListele();
+}
+document.getElementById("ogrListe").addEventListener("click",function(e){
+ var btn=e.target.closest("button");
+ if(!btn)return;
+ var kart=btn.closest(".kayit")||btn.parentElement;
+ var bulunan=Object.entries(ogrenciler).find(function(x){return kart.innerText.includes(x[1].ad);});
+ if(!bulunan)return;
+ e.preventDefault();
+ e.stopImmediatePropagation();
+ odemeOgrId=bulunan[0];
+ document.getElementById("odemeBaslik").innerText=bulunan[1].ad+" - "+ogrAy();
+ var v=odemeler[odemeOgrId+"_"+ogrAy()];
+ document.getElementById("odemeTutar").value=typeof v==="number"?v:"";
+ odemeKutu.style.display="flex";
+},true);
+document.getElementById("odemeKaydetBtn").onclick=function(){
+ var t=document.getElementById("odemeTutar").value;
+ if(!t){alert("Tutar yaz reis");return;}
+ odemeler[odemeOgrId+"_"+ogrAy()]=Number(t);
+ odemeKaydetIslem();
+};
+document.getElementById("odemeSilBtn").onclick=function(){
+ delete odemeler[odemeOgrId+"_"+ogrAy()];
+ odemeKaydetIslem();
+};
+document.getElementById("odemeVazgecBtn").onclick=function(){
+ odemeKutu.style.display="none";
+};var aracTahsilatKutu=document.createElement("div");
+aracTahsilatKutu.style.cssText="background:#eef2f7;border-radius:12px;padding:12px;margin:10px 0";
+ogrGrupBtn.before(aracTahsilatKutu);
+function aracTahsilatGuncelle(){
+ var toplamlar={};
+ Object.entries(ogrenciler).forEach(function(e){
+  var v=odemeler[e[0]+"_"+ogrAy()];
+  if(!v)return;
+  var arac=e[1].arac||"Araci yazilmamis";
+  if(!toplamlar[arac])toplamlar[arac]={tutar:0,kisi:0};
+  toplamlar[arac].kisi++;
+  if(typeof v==="number")toplamlar[arac].tutar+=v;
+ });
+ var satirlar=Object.keys(toplamlar).sort().map(function(arac){
+  return "<div style='display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #dde3ea'><span>"+arac+" <small>("+toplamlar[arac].kisi+" ogrenci)</small></span><b>"+toplamlar[arac].tutar.toLocaleString("tr-TR")+" TL</b></div>";
+ }).join("");
+ aracTahsilatKutu.innerHTML="<b>Araca Gore Tahsilat - "+ogrAy()+"</b>"+(satirlar||"<div style='padding:6px 0'>Bu ay henuz odeme yok.</div>");
+}
+aracTahsilatGuncelle();
+var eskiOgrListele4=ogrListele;
+ogrListele=function(){
+ eskiOgrListele4();
+ aracTahsilatGuncelle();
+};function kutuDegerOku(etiket){
+ var sonuc=0;
+ document.querySelectorAll("div,span,p,b").forEach(function(el){
+  if(el.children.length)return;
+  var t=(el.innerText||"").trim();
+  if(!/\d/.test(t))return;
+  var p=el.parentElement;
+  if(p && p.innerText.includes(etiket) && p.innerText.length<40){
+   sonuc=Number(t.replace(/[^\d]/g,""))||0;
+  }
+ });
+ return sonuc;
+}
+function kutuGuncelle(etiket,deger){
+ document.querySelectorAll("div,span,p,b").forEach(function(el){
+  if(el.children.length)return;
+  var t=(el.innerText||"").trim();
+  if(!/\d/.test(t))return;
+  var p=el.parentElement;
+  if(p && p.innerText.includes(etiket) && p.innerText.length<40){
+   var yeni=t.replace(/[\d.]+/,deger.toLocaleString("tr-TR"));
+   if(t!==yeni)el.innerText=yeni;
+  }
+ });
+}
+function gelirKutusuGuncelle(){
+ var seciliArac="";
+ document.querySelectorAll("button").forEach(function(b){
+  var t=b.innerText.trim();
+  Object.values(ogrenciler).forEach(function(o){
+   if(o.arac===t && b.style.outline)seciliArac=t;
+  });
+ });
+ var toplam=0;
+ Object.entries(ogrenciler).forEach(function(e){
+  var v=odemeler[e[0]+"_"+ogrAy()];
+  if(typeof v==="number" && (!seciliArac || e[1].arac===seciliArac))toplam+=v;
+ });
+ var gider=kutuDegerOku("Gider");
+ kutuGuncelle("Gelir",toplam);
+ kutuGuncelle("Kâr",toplam-gider);
+}
+setInterval(gelirKutusuGuncelle,1000);
+gelirKutusuGuncelle();var eskiKutuGuncelle=kutuGuncelle;
+kutuGuncelle=function(etiket,deger){
+ var seciliArac="";
+ document.querySelectorAll("button").forEach(function(b){
+  var t=b.innerText.trim();
+  var aracMi=Object.values(ogrenciler).some(function(o){return o.arac===t;});
+  if(!aracMi)return;
+  var s=getComputedStyle(b);
+  var renk=s.outlineColor+" "+s.borderTopColor;
+  if(renk.includes("255, 1")||renk.includes("245,")||renk.includes("249,"))seciliArac=t;
+ });
+ var toplam=0;
+ Object.entries(ogrenciler).forEach(function(e){
+  var v=odemeler[e[0]+"_"+ogrAy()];
+  if(typeof v==="number" && e[1].arac===seciliArac)toplam+=v;
+ });
+ if(etiket==="Gelir")deger=toplam;
+ if(etiket==="Kâr")deger=toplam-kutuDegerOku("Gider");
+ eskiKutuGuncelle(etiket,deger);var oncekiKutuGuncelle=kutuGuncelle;
+kutuGuncelle=function(etiket,deger){
+ oncekiKutuGuncelle(etiket,deger);
+ if(etiket!=="Kâr")return;
+ var gercek=0;
+ Object.entries(ogrenciler).forEach(function(e){
+  var v=odemeler[e[0]+"_"+ogrAy()];
+  if(typeof v==="number")gercek+=0;
+ });
+ document.querySelectorAll("div,span,p,b").forEach(function(el){
+  if(el.children.length)return;
+  var t=(el.innerText||"").trim();
+  var p=el.parentElement;
+  if(p && p.innerText.includes("Kâr") && p.innerText.length<40 && /\d/.test(t)){
+   var sayi=Number(t.replace(/[^\d]/g,""))||0;
+   var eksi=t.includes("-");
+   el.innerText=(eksi?"-":"")+sayi.toLocaleString("tr-TR")+" ₺";
+  }
+ });
+};
+};var gelirDurum={arac:"",yazilan:{},elle:{}};
+function seciliAracBul(){
+ var secili="";
+ document.querySelectorAll("button").forEach(function(b){
+  var t=b.innerText.trim();
+  var aracMi=Object.values(ogrenciler).some(function(o){return o.arac===t;});
+  if(!aracMi)return;
+  var s=getComputedStyle(b);
+  var renk=s.outlineColor+" "+s.borderTopColor;
+  if(renk.includes("255, 1")||renk.includes("245,")||renk.includes("249,"))secili=t;
+ });
+ return secili;
+}
+function ogrenciOdemeToplam(arac){
+ var toplam=0;
+ Object.entries(ogrenciler).forEach(function(e){
+  var v=odemeler[e[0]+"_"+ogrAy()];
+  if(typeof v==="number" && e[1].arac===arac)toplam+=v;
+ });
+ return toplam;
+}
+kutuGuncelle=function(etiket,deger){
+ var arac=seciliAracBul();
+ var ogrenciToplam=ogrenciOdemeToplam(arac);
+ if(etiket==="Gelir"){
+  var ekrandaki=kutuDegerOku("Gelir");
+  if(gelirDurum.arac!==arac || ekrandaki!==gelirDurum.yazilan[arac]){
+   gelirDurum.elle[arac]=ekrandaki;
+  }
+  gelirDurum.arac=arac;
+  var toplam=(gelirDurum.elle[arac]||0)+ogrenciToplam;
+  gelirDurum.yazilan[arac]=toplam;
+  eskiKutuGuncelle("Gelir",toplam);
+  return;
+ }
+ if(etiket==="Kâr"){
+  var kar=(gelirDurum.elle[arac]||0)+ogrenciToplam-kutuDegerOku("Gider");
+  eskiKutuGuncelle("Kâr",Math.abs(kar));
+  document.querySelectorAll("div,span,p,b").forEach(function(el){
+   if(el.children.length)return;
+   var t=(el.innerText||"").trim();
+   var p=el.parentElement;
+   if(p && p.innerText.includes("Kâr") && p.innerText.length<40 && /\d/.test(t)){
+    el.innerText=(kar<0?"-":"")+Math.abs(kar).toLocaleString("tr-TR")+" ₺";
+   }
+  });
+  return;
+ }
+ eskiKutuGuncelle(etiket,deger);
+};function gorunenKutu(id){
+ var hepsi=document.querySelectorAll("#"+id);
+ for(var i=hepsi.length-1;i>=0;i--){
+  if(hepsi[i].offsetParent!==null)return hepsi[i];
+ }
+ return hepsi[hepsi.length-1];
+}
+document.querySelectorAll("#odemeKaydetBtn").forEach(function(btn){
+ btn.onclick=function(){
+  var kutu=gorunenKutu("odemeTutar");
+  var t=kutu.value;
+  if(!t){kutu.style.border="2px solid red";kutu.focus();return;}
+  kutu.style.border="";
+  odemeler[odemeOgrId+"_"+ogrAy()]=Number(t);
+  odemeKaydetIslem();
+ };
+});
+document.querySelectorAll("#odemeSilBtn").forEach(function(btn){
+ btn.onclick=function(){
+  delete odemeler[odemeOgrId+"_"+ogrAy()];
+  odemeKaydetIslem();
+ };
+});
+document.querySelectorAll("#odemeVazgecBtn").forEach(function(btn){
+ btn.onclick=function(){
+  document.querySelectorAll("body > div").forEach(function(d){
+   if(d.querySelector("#odemeTutar"))d.style.display="none";
+  });
+ };
+});var eskiAlert=window.alert;
+window.alert=function(m){
+ if(String(m).includes("yaz reis"))return;
+ eskiAlert(m);
+};
+function gorunenKutu(id){
+ var hepsi=document.querySelectorAll("#"+id);
+ for(var i=0;i<hepsi.length;i++){
+  if(hepsi[i].getBoundingClientRect().width>0)return hepsi[i];
+ }
+ return hepsi[0];
+}function gelirKontrolEt(){
+ var arac=seciliAracBul();
+ if(kutuDegerOku("Gelir")!==gelirDurum.yazilan[arac]){
+  gelirKutusuGuncelle();
+ }
+}
+setInterval(gelirKontrolEt,100);
+new MutationObserver(function(){
+ gelirKontrolEt();
+}).observe(document.body,{subtree:true,childList:true,characterData:true});
+gelirKutusuGuncelle();var ayAdlari=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+function donemSecenekleri(){
+ var ogr=ogrenciler[odemeOgrId]||{};
+ var ad=ogr.ad||ogr.isim||ogr.name||"";
+ var donemler=JSON.parse(localStorage.getItem("odemeDonemleri")||"{}");
+ var tip=donemler[ad]||"Ayın 1 - 30";
+ var bugun=new Date(), secenekler=[];
+ for(var i=-1;i<=1;i++){
+  var d=new Date(bugun.getFullYear(),bugun.getMonth()+i,1);
+  if(tip.includes("14")){
+   var s=new Date(d.getFullYear(),d.getMonth()+1,1);
+   secenekler.push("14 "+ayAdlari[d.getMonth()]+" - 14 "+ayAdlari[s.getMonth()]);
+  }else{
+   secenekler.push("1 - 30 "+ayAdlari[d.getMonth()]);
+  }
+ }
+ return secenekler;
+}
+function odemeDonemSecEkle(){
+ var tutar=gorunenKutu("odemeTutar");
+ if(!tutar || tutar.getBoundingClientRect().width===0)return;
+ var sec=document.getElementById("odenenDonemSec");
+ if(!sec){
+  sec=document.createElement("select");
+  sec.id="odenenDonemSec";
+  sec.style.cssText="width:100%;padding:14px;margin-top:10px;border-radius:10px;border:1px solid #333;background:#111;color:#fff;font-size:16px;box-sizing:border-box";
+  tutar.after(sec);
+ }
+ if(sec.dataset.ogr!==String(odemeOgrId)){
+  sec.dataset.ogr=odemeOgrId;
+  sec.innerHTML=donemSecenekleri().map(function(s,i){
+   return '<option'+(i===1?" selected":"")+'>'+s+'</option>';
+  }).join("");
+ }
+}
+setInterval(odemeDonemSecEkle,300);
+document.querySelectorAll("#odemeKaydetBtn").forEach(function(btn){
+ btn.onclick=function(){
+  var kutu=gorunenKutu("odemeTutar");
+  if(!kutu.value){kutu.style.border="2px solid red";kutu.focus();return;}
+  kutu.style.border="";
+  odemeler[odemeOgrId+"_"+ogrAy()]=Number(kutu.value);
+  var sec=document.getElementById("odenenDonemSec");
+  if(sec){
+   var kayit=JSON.parse(localStorage.getItem("odenenDonemler")||"{}");
+   kayit[odemeOgrId+"_"+ogrAy()]=sec.value;
+   localStorage.setItem("odenenDonemler",JSON.stringify(kayit));
+  }
+  odemeKaydetIslem();
+ };
+});function odemeDonemiIkiSecenek(){
+ var eski=document.getElementById("odemeDonemiSec");
+ if(!eski || eski.dataset.ikiSecenek)return;
+ var sec=document.createElement("select");
+ sec.id="odemeDonemiSec";
+ sec.dataset.ikiSecenek="1";
+ sec.style.cssText="width:100%;padding:14px;border-radius:10px;border:1px solid #333;background:#111;color:#fff;font-size:16px;box-sizing:border-box";
+ sec.innerHTML='<option>Ayın 1 - 30</option><option>Ayın 14 - 14</option>';
+ eski.replaceWith(sec);
+ var baslik=document.querySelector("#odemeDonemiKutu div");
+ if(baslik)baslik.innerText="Ödeme Dönemi";
+}
+setInterval(odemeDonemiIkiSecenek,300);function ogrenciDonemKutusuEkle(){
+ if(document.getElementById("ogrDonemSec"))return;
+ var ucret=document.querySelector('input[placeholder*="Aylık ücreti"]');
+ if(!ucret)return;
+ var sec=document.createElement("select");
+ sec.id="ogrDonemSec";
+ sec.style.cssText="width:100%;padding:16px;margin-bottom:14px;border-radius:14px;border:1px solid #ccc;background:#eee;color:#000;font-size:17px;box-sizing:border-box";
+ sec.innerHTML='<option value="">🗓️ Ödeme Dönemi Seç</option><option>Ayın 1 - 30</option><option>Ayın 14 - 14</option>';
+ ucret.parentElement.insertBefore(sec,ucret);
+}
+setInterval(ogrenciDonemKutusuEkle,400);
+document.addEventListener("click",function(e){
+ if(e.target.innerText && e.target.innerText.includes("ÖĞRENCİ EKLE")){
+  var ad=document.querySelector('input[placeholder*="Öğrenci adı"]');
+  var sec=document.getElementById("ogrDonemSec");
+  if(ad && sec && ad.value.trim() && sec.value){
+   var donemler=JSON.parse(localStorage.getItem("odemeDonemleri")||"{}");
+   donemler[ad.value.trim()]=sec.value;
+   localStorage.setItem("odemeDonemleri",JSON.stringify(donemler));
+  }
+ }
+},true);function odemeEkraniOgrenciAdi(){
+ var ad="";
+ document.querySelectorAll("div,span,p,h1,h2,h3,b").forEach(function(el){
+  if(el.children.length===0 && el.innerText.includes("- Ödeme Al")){
+   ad=el.innerText.split("- Ödeme Al")[0].trim();
+  }
+ });
+ return ad;
+}
+function donemSecenekleri(){
+ var ad=odemeEkraniOgrenciAdi();
+ var donemler=JSON.parse(localStorage.getItem("odemeDonemleri")||"{}");
+ var tip=donemler[ad]||"Ayın 1 - 30";
+ var bugun=new Date(), secenekler=[];
+ for(var i=-1;i<=1;i++){
+  var d=new Date(bugun.getFullYear(),bugun.getMonth()+i,1);
+  if(tip.includes("14")){
+   var s=new Date(d.getFullYear(),d.getMonth()+1,1);
+   secenekler.push("14 "+ayAdlari[d.getMonth()]+" - 14 "+ayAdlari[s.getMonth()]);
+  }else{
+   secenekler.push("1 - 30 "+ayAdlari[d.getMonth()]);
+  }
+ }
+ return secenekler;
+}
+function odemeDonemSecEkle(){
+ var tutar=gorunenKutu("odemeTutar");
+ if(!tutar || tutar.getBoundingClientRect().width===0)return;
+ var sec=document.getElementById("odenenDonemSec");
+ if(!sec){
+  sec=document.createElement("select");
+  sec.id="odenenDonemSec";
+  sec.style.cssText="width:100%;padding:14px;margin-top:10px;border-radius:10px;border:1px solid #333;background:#111;color:#fff;font-size:16px;box-sizing:border-box";
+  tutar.after(sec);
+ }
+ var anahtar=odemeOgrId+"_"+odemeEkraniOgrenciAdi();
+ if(sec.dataset.ogr!==anahtar){
+  sec.dataset.ogr=anahtar;
+  sec.innerHTML=donemSecenekleri().map(function(s,i){
+   return '<option'+(i===1?" selected":"")+'>'+s+'</option>';
+  }).join("");
+ }
+}
+document.addEventListener("click",function(e){
+ var yazi=e.target.innerText||"";
+ if(yazi.includes("ÖĞRENCİ EKLE")||yazi.trim()==="Kaydet"){
+  var ad=document.querySelector('input[placeholder*="Öğrenci adı"]');
+  var sec=document.getElementById("ogrDonemSec")||document.getElementById("odemeDonemiSec");
+  if(ad && sec && ad.value.trim() && sec.value){
+   var donemler=JSON.parse(localStorage.getItem("odemeDonemleri")||"{}");
+   donemler[ad.value.trim()]=sec.value;
+   localStorage.setItem("odemeDonemleri",JSON.stringify(donemler));
+  }
+ }
+},true);function odemeEkraniOgrenciAdi(){
+ var ad="";
+ document.querySelectorAll("div,span,p,h1,h2,h3,b").forEach(function(el){
+  if(el.children.length!==0)return;
+  var t=el.innerText.trim();
+  var m=t.match(/^(.+?)\s*-\s*(\d{4}-\d{2}|Ödeme Al)$/);
+  if(m)ad=m[1].trim();
+ });
+ return ad;
+}
+var sec=document.getElementById("odenenDonemSec");
+if(sec)sec.dataset.ogr="";function excelRaporIndir(){
+ if(typeof XLSX==="undefined"){
+  var s=document.createElement("script");
+  s.src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
+  s.onload=excelRaporIndir;
+  document.head.appendChild(s);
+  return;
+ }
+ var donemler=JSON.parse(localStorage.getItem("odemeDonemleri")||"{}");
+ var odenenler=JSON.parse(localStorage.getItem("odenenDonemler")||"{}");
+ var satirlar=[["Öğrenci","Okul","Araç","Ödeme Dönemi","Ödenen Dönem","Aylık Ücret","Ödenen Tutar","Durum"]];
+ var toplamUcret=0, toplamOdenen=0;
+ Object.entries(ogrenciler).forEach(function(e){
+  var id=e[0], o=e[1];
+  var ad=o.ad||o.isim||o.name||id;
+  var ucret=Number(o.ucret||o.aylikUcret||o.fee||o.tutar||0);
+  var odenen=odemeler[id+"_"+ogrAy()];
+  toplamUcret+=ucret;
+  if(typeof odenen==="number") toplamOdenen+=odenen;
+  satirlar.push([ad,o.okul||o.school||"",o.arac||o.plaka||"",
+   donemler[ad]||"",odenenler[id+"_"+ogrAy()]||"",ucret,
+   typeof odenen==="number"?odenen:"",
+   typeof odenen==="number"?"Ödendi":"Ödenmedi"]);
+ });
+ satirlar.push(["TOPLAM","","","","",toplamUcret,toplamOdenen,""]);
+ var ws=XLSX.utils.aoa_to_sheet(satirlar);
+ ws["!autofilter"]={ref:"A1:H"+(satirlar.length-1)};
+ ws["!cols"]=[{wch:22},{wch:22},{wch:14},{wch:16},{wch:16},{wch:14},{wch:14},{wch:12}];
+ var wb=XLSX.utils.book_new();
+ XLSX.utils.book_append_sheet(wb,ws,"Ödeme Raporu");
+ XLSX.writeFile(wb,"Öğrenci Ödeme Raporu.xlsx");
+}
+setInterval(function(){
+ if(document.getElementById("raporlarBolumu")) return;
+ var eski=null;
+ document.querySelectorAll("button,div,span,a").forEach(function(el){
+  if(el.innerText && el.innerText.trim()==="📥 EXCEL İNDİR") eski=el;
+ });
+ if(!eski) return;
+ var bolum=document.createElement("div");
+ bolum.id="raporlarBolumu";
+ bolum.innerHTML=
+  '<button id="raporlarBtn" style="width:100%;padding:14px;margin:16px 0 8px;border-radius:10px;border:0;font-weight:bold">📋 RAPORLAR</button>'+
+  '<div id="raporlarIc" style="display:none">'+
+  '<button id="ogrenciOdemeBtn" style="width:100%;padding:14px;margin-bottom:8px;border-radius:10px;border:0;font-weight:bold">🎓 ÖĞRENCİ ÖDEME RAPORU</button>'+
+  '<button id="genelGiderBtn" style="width:100%;padding:14px;border-radius:10px;border:0;font-weight:bold">📊 GENEL GİDER RAPORU</button>'+
+  '</div>';
+ eski.parentNode.insertBefore(bolum,eski.nextSibling);
+ eski.style.display="none";
+ document.getElementById("raporlarBtn").onclick=function(){
+  var ic=document.getElementById("raporlarIc");
+  ic.style.display=ic.style.display==="none"?"block":"none";
+ };
+ document.getElementById("ogrenciOdemeBtn").onclick=excelRaporIndir;
+ document.getElementById("genelGiderBtn").onclick=function(){eski.click();};
+},500);setInterval(function(){
+ var yedek=JSON.parse(localStorage.getItem("odemelerYedek")||"{}");
+ if(Object.keys(odemeler).length===0 && Object.keys(yedek).length>0){
+  Object.assign(odemeler,yedek);
+ }else{
+  localStorage.setItem("odemelerYedek",JSON.stringify(odemeler));
+ }
+},500);odemeKaydetIslem=function(){
+ var a=odemeOgrId+"_"+ogrAy(),v=odemeler[a];
+ fetch(DB+"/murtazaogluOdemeler/"+a+".json",
+  v?{method:"PUT",body:JSON.stringify(v)}:{method:"DELETE"})
+ .then(r=>{if(!r.ok)throw 0;alert("✅ Kaydedildi reis")})
+ .catch(()=>alert("❌ Kaydedilemedi, internete bak"));
+ odemeKutu.style.display="none";ogrListele();
+};</script><script>
+window.alert = function(mesaj){
+  var kutu = document.createElement('div');
+  kutu.textContent = mesaj;
+  kutu.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;color:#000;padding:20px 25px;border-radius:15px;font-size:18px;z-index:99999;box-shadow:0 5px 30px rgba(0,0,0,.4);text-align:center;max-width:85%';
+  document.body.appendChild(kutu);
+  setTimeout(function(){ kutu.remove(); }, 1800);
+};
+</script></body></html>

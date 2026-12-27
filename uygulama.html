@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="tr"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Servis Takip</title>
+<title>Servis Takip</title><script>function ogrKaydet(){return Promise.all([fetch(DB+"/murtazaogluOgrenciler.json",{method:"PUT",body:JSON.stringify(ogrenciler)}),fetch(DB+"/murtazaogluOdemeler.json",{method:"PUT",body:JSON.stringify(odemeler)})]);}</script>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Arial;background:#eef2f7;color:#222}
 .kutu{max-width:520px;margin:auto;padding:16px}
